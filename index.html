@@ -4,30 +4,39 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Manga Reader</title>
 <style>
-  body{font-family:sans-serif;background:#121212;color:#fff;margin:0;padding:16px}
-  h2{margin-top:0}
-  .row{display:flex;justify-content:space-between;align-items:center;
-       background:#1e1e1e;padding:14px;border-radius:10px;margin-bottom:10px}
-  .status{color:#888;font-size:13px}
-  .on{color:#4caf50}
-  button{background:#6200ee;color:#fff;border:0;padding:8px 14px;border-radius:8px}
+  body{font-family:sans-serif;background:#121212;color:#fff;margin:0;padding:12px}
+  input{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:0;background:#1e1e1e;color:#fff;font-size:16px}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px}
+  .card{background:#1e1e1e;border-radius:10px;overflow:hidden}
+  .card img{width:100%;aspect-ratio:2/3;object-fit:cover;display:block}
+  .card div{padding:8px;font-size:13px}
+  #msg{color:#888;margin-top:12px}
 </style>
 </head>
 <body>
-<h2>Services</h2>
-<div id="list"></div>
+<input id="q" placeholder="Search manga..." onkeydown="if(event.key==='Enter')load()">
+<div id="msg"></div>
+<div class="grid" id="grid"></div>
 <script>
-const services=["AniList","MAL","Kitsu","Shikimori"];
-const saved=JSON.parse(localStorage.getItem("services")||"{}");
-function draw(){
-  document.getElementById("list").innerHTML=services.map(s=>`
-    <div class="row">
-      <div><b>${s}</b><div class="status ${saved[s]?'on':''}">${saved[s]?'Enabled':'Disabled'}</div></div>
-      <button onclick="toggle('${s}')">${saved[s]?'Disable':'Enable'}</button>
-    </div>`).join("");
+async function load(){
+  const q=document.getElementById("q").value.trim();
+  const msg=document.getElementById("msg");
+  msg.textContent="Loading...";
+  let url="https://api.mangadex.org/manga?limit=20&includes[]=cover_art&contentRating[]=safe&contentRating[]=suggestive";
+  url+= q ? "&title="+encodeURIComponent(q) : "&order[followedCount]=desc";
+  try{
+    const r=await fetch(url);
+    const d=await r.json();
+    msg.textContent=d.data.length?"":"No results";
+    document.getElementById("grid").innerHTML=d.data.map(m=>{
+      const t=m.attributes.title.en||Object.values(m.attributes.title)[0];
+      const c=m.relationships.find(x=>x.type==="cover_art");
+      const img=c?`https://uploads.mangadex.org/covers/${m.id}/${c.attributes.fileName}.256.jpg`:"";
+      return `<div class="card"><img src="${img}"><div>${t}</div></div>`;
+    }).join("");
+  }catch(e){msg.textContent="Error: "+e.message;}
 }
-function toggle(s){saved[s]=!saved[s];localStorage.setItem("services",JSON.stringify(saved));draw();}
-draw();
+load();
 </script>
 </body>
 </html>
